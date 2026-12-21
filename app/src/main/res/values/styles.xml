@@ -1,21 +1,10 @@
 <resources>
-    <style name="InstantPopupMenu" parent="android:style/Widget.Material.PopupMenu">
-        <item name="android:popupBackground">@drawable/menu_panel</item>
-        <item name="android:popupElevation">0dp</item>
-        <item name="android:popupAnimationStyle">@empty</item>
-        <item name="android:popupEnterTransition">@empty</item>
-        <item name="android:popupExitTransition">@empty</item>
-    </style>
-    <style name="OptionsDialog" parent="android:style/Theme.Material.Dialog.Alert">
-        <item name="android:windowBackground">@drawable/dialog_panel</item>
-        <item name="android:colorAccent">#67B3FF</item>
-    </style>
+    <string name="access">Read labelled controls in the current app and perform a step you approve. OpenRouter receives only a request you preview and send. No screenshot or audio stream.</string>
     <style name="App" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#000000</item>
-        <item name="android:colorAccent">@color/joyride_blue</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:alertDialogTheme">@style/OptionsDialog</item>
+        <item name="android:colorAccent">#82E4C8</item>
+        <item name="android:windowBackground">#0D191E</item>
+        <item name="android:statusBarColor">#0D191E</item>
+        <item name="android:navigationBarColor">#0D191E</item>
         <item name="android:fontFamily">sans</item>
     </style>
 </resources>
