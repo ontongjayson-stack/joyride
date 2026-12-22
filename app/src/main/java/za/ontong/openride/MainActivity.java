@@ -148,10 +148,9 @@ public final class MainActivity extends Activity {
               }
               if (!voice.canStart()) return;
               c.start(mode(), token);
-              boolean starting = voice.start(c);
+              voice.start(c);
               key.setText("");
               refresh();
-              if (!starting) moveTaskToBack(true);
             });
     text(
         body,
@@ -172,11 +171,7 @@ public final class MainActivity extends Activity {
             + " minutes also ends it.",
         14,
         MUTED);
-    text(
-        body,
-        "Shortcuts start Quick commands with the wake word off. Tap again to stop.",
-        14,
-        MUTED);
+    text(body, "Widget and tile use your saved voice choice. Tap again to stop.", 14, MUTED);
     button(body, "Add Quick Settings tile", false, () -> Shortcuts.tile(this));
     button(body, "Add home screen widget", false, () -> Shortcuts.widget(this));
     button(
@@ -186,13 +181,23 @@ public final class MainActivity extends Activity {
         () -> {
           try (InputStream in = getAssets().open("NOTICES.txt")) {
             new AlertDialog.Builder(this)
-                .setTitle("Milo • 0.3.0")
+                .setTitle("Milo • 0.4.0")
                 .setMessage(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
                 .setPositiveButton("Close", null)
                 .show();
           } catch (IOException ignored) {
             toast("Could not open notices");
           }
+        });
+  }
+
+  void resumeVoiceStart() {
+    start.post(
+        () -> {
+          if (!isDestroyed()
+              && !isFinishing()
+              && Controls.instance != null
+              && !Controls.instance.running()) start.performClick();
         });
   }
 
@@ -237,7 +242,7 @@ public final class MainActivity extends Activity {
     enable.setVisibility(c == null ? View.VISIBLE : View.GONE);
     start.setEnabled(c != null);
     start.setAlpha(c == null ? .45f : 1f);
-    start.setText(on ? "Stop current session" : "Start Milo");
+    start.setText(on ? "Stop current session" : voice.startLabel());
     status.setText(
         c == null
             ? "Enable Milo in Accessibility to start."
@@ -247,6 +252,7 @@ public final class MainActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
+    voice.sync();
     refresh();
     info.setText(
         model(this).length() == Engines.SIZE

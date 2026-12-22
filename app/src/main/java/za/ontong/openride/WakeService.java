@@ -16,6 +16,7 @@ public final class WakeService extends Service {
   private volatile int epoch;
   private volatile boolean listening;
   private WakeWord model;
+  private HandsFree handsFree;
   private Controls owner;
 
   static void pause() {
@@ -58,7 +59,7 @@ public final class WakeService extends Service {
             PendingIntent.FLAG_IMMUTABLE);
     return new Notification.Builder(this, CHANNEL)
         .setSmallIcon(R.drawable.milo_status)
-        .setContentTitle("Hey Milo is on")
+        .setContentTitle("Milo • " + (owner == null ? "Starting" : owner.voiceStatus))
         .setContentText("Local listening while idle • tap to manage")
         .setContentIntent(open)
         .setOngoing(true)
@@ -91,9 +92,9 @@ public final class WakeService extends Service {
     }
     ResultReceiver ready = i.getParcelableExtra("ready", ResultReceiver.class);
     try {
-      startForeground(NOTICE, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
-      model = VoiceInput.load(this);
       owner = c;
+      startForeground(NOTICE, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+      if (!c.liveVoice) model = VoiceInput.load(this);
       current = this;
       resume(c);
       if (ready != null) ready.send(1, null);
@@ -106,32 +107,59 @@ public final class WakeService extends Service {
     return START_NOT_STICKY;
   }
 
+  private void state(int token, String value) {
+    main.post(
+        () -> {
+          if (current != this || epoch != token || !owner.readyToWake()) return;
+          owner.voiceState(value);
+          getSystemService(NotificationManager.class).notify(NOTICE, notification());
+          if (value.equals("Mic busy") || value.equals("No audio"))
+            owner.toast(
+                "No microphone input. Pause screen recording or other calls and try again.");
+        });
+  }
+
   private void arm() {
     if (listening) return;
     listening = true;
     int token = ++epoch;
+    boolean continuous = owner.liveVoice;
     audio.execute(
         () -> {
           try {
-            while (listening && epoch == token) {
-              float[][] part = VoiceInput.listen(() -> listening && epoch == token, 600, model);
-              if (epoch != token || !listening) return;
-              if (part != null) {
-                main.post(
-                    () -> {
-                      if (current != this || epoch != token || !owner.readyToWake()) return;
-                      pause();
-                      owner.speak(true);
-                    });
-                return;
-              }
+            String command;
+            if (continuous) {
+              if (handsFree == null) handsFree = new HandsFree(this);
+              command =
+                  handsFree.listen(() -> listening && epoch == token, value -> state(token, value));
+            } else {
+              state(token, "Wake on");
+              command =
+                  VoiceInput.listen(() -> listening && epoch == token, 600, model) != null
+                      ? "listen"
+                      : null;
             }
-          } catch (RuntimeException ex) {
+            if (epoch != token || !listening) return;
+            main.post(
+                () -> {
+                  if (current != this || epoch != token || !owner.readyToWake()) return;
+                  pause();
+                  if (command == null) {
+                    resume(owner);
+                    return;
+                  }
+                  owner.voiceState("Working");
+                  owner.heard(command);
+                });
+          } catch (Exception | LinkageError | OutOfMemoryError ex) {
             main.post(
                 () -> {
                   if (current != this || token != epoch) return;
                   owner.mute();
-                  owner.toast("Microphone unavailable. Tap Milo to type.");
+                  owner.toast(
+                      continuous && handsFree == null
+                          ? "Could not load offline speech. Check storage and memory."
+                          : "Microphone or voice engine unavailable. Tap Milo to type.");
                 });
           }
         });
@@ -145,7 +173,14 @@ public final class WakeService extends Service {
     }
     listening = false;
     epoch++;
-    audio.shutdownNow();
+    audio.execute(
+        () -> {
+          if (handsFree != null) {
+            handsFree.close();
+            handsFree = null;
+          }
+        });
+    audio.shutdown();
     main.removeCallbacksAndMessages(null);
     stopForeground(STOP_FOREGROUND_REMOVE);
     super.onDestroy();

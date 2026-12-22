@@ -8,7 +8,7 @@ import android.os.Build;
 import android.service.quicksettings.*;
 import android.widget.*;
 
-/** Widget and system tile toggle a quick session. Microphone listening always requires the app. */
+/** Both shortcuts use the voice option chosen by the user. */
 public final class Shortcuts extends AppWidgetProvider {
   static boolean running() {
     return Controls.instance != null && Controls.instance.running();
@@ -37,22 +37,98 @@ public final class Shortcuts extends AppWidgetProvider {
   public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
     if (ids == null || ids.length == 0) return;
     RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.milo_widget);
-    v.setTextViewText(R.id.milo_toggle, running() ? "Stop Milo" : "Start Milo");
+    Controls service = Controls.instance;
+    String label =
+        running()
+            ? ("Stop Milo · " + (service.wakeEnabled ? service.voiceStatus : "Mic off"))
+            : "Start Milo";
+    v.setTextViewText(R.id.milo_toggle, label);
     v.setOnClickPendingIntent(R.id.milo_toggle, toggle(c));
     m.updateAppWidget(ids, v);
   }
 
   public static final class Toggle extends Activity {
+    private boolean begun;
+    private String requested;
+
     @Override
-    public void onCreate(android.os.Bundle b) {
-      super.onCreate(b);
-      if (b == null && Screen.unlocked(this)) {
-        Controls c = Controls.instance;
-        if (c == null) startActivity(new Intent(this, MainActivity.class));
-        else if (c.running()) c.stop();
-        else c.start(0, "");
+    protected void onCreate(android.os.Bundle state) {
+      super.onCreate(state);
+      android.widget.TextView label = new android.widget.TextView(this);
+      label.setPadding(36, 36, 36, 36);
+      label.setText("Milo • Starting…");
+      setContentView(label);
+      if (state != null) finish();
+    }
+
+    @Override
+    protected void onResume() {
+      super.onResume();
+      if (begun || isFinishing()) return;
+      begun = true;
+      if (!Screen.unlocked(this)) {
+        finish();
+        return;
       }
-      finish();
+      Controls c = Controls.instance;
+      if (c == null) {
+        startActivity(new Intent(this, MainActivity.class));
+        finish();
+        return;
+      }
+      if (c.running()) {
+        c.stop();
+        finish();
+        return;
+      }
+      String choice = SessionVoice.saved(this);
+      if (choice.isEmpty()) {
+        new AlertDialog.Builder(this)
+            .setTitle("How should Milo start?")
+            .setMessage(
+                "Hands-free listens on this phone for short commands like “Open YouTube” while"
+                    + " idle. Nearby voices can trigger it. Stops on screen off or after 10"
+                    + " minutes. Your choice applies to the widget and tile.")
+            .setPositiveButton("Hands-free", (d, w) -> begin(SessionVoice.LIVE))
+            .setNegativeButton("Tap only", (d, w) -> begin(SessionVoice.TAP))
+            .setOnCancelListener(d -> finish())
+            .show();
+      } else begin(choice);
+    }
+
+    private void begin(String mode) {
+      if (!SessionVoice.TAP.equals(mode) && !SessionVoice.allowed(this)) {
+        requested = mode;
+        requestPermissions(SessionVoice.PERMISSIONS, 86);
+        return;
+      }
+      Controls c = Controls.instance;
+      if (c == null || c.running() || !Screen.unlocked(this)) {
+        finish();
+        return;
+      }
+      c.start(0, "");
+      SessionVoice.start(this, c, mode, this::finish);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+      super.onRequestPermissionsResult(code, p, r);
+      if (code == 86 && requested != null && SessionVoice.allowed(this)) {
+        getWindow()
+            .getDecorView()
+            .post(
+                () -> {
+                  if (!isFinishing() && !isDestroyed()) begin(requested);
+                });
+      } else {
+        Toast.makeText(
+                this,
+                "Enable microphone and notifications in Milo or choose tap only.",
+                Toast.LENGTH_LONG)
+            .show();
+        finish();
+      }
     }
   }
 

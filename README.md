@@ -4,26 +4,32 @@
 
 A voice and text controller for Android 13+ on 64-bit ARM phones. This experimental fork of [Joyride](https://github.com/fundotinc/joyride) runs independently of ChatGPT and Skydive. It offers quick commands, on-device Qwen and OpenRouter. App launches, search and navigation can run several steps from a single request. Sending a WhatsApp message always requires a separate tap.
 
-**Status** • 0.3.0 debug prototype. Physical-device tests are pending. Start with a calculator or another app without private data. The original Joyride code remains on the fork's main branch.
+**Status** • 0.4.0 debug prototype. Physical-device tests are pending. Start with a calculator or another app without private data. The original Joyride code remains on the fork's main branch.
 
 ## First run
 
 1. Install a build you trust. Open **Milo** and choose **Enable Android controls**. The service is called **Milo controls**. If Android blocks it, keep your device protections enabled.
-2. Select **Quick commands** and tap **Start Milo**. Open Calculator manually.
-3. Tap the floating **Milo** button. Type **Go home** or use **Speak on device**. Review the command and then tap **Run this step**. Check the target app before approving.
-4. Hold **Milo** to swap sides. **Cancel** dismisses a step. **Stop session** ends control. Screen off and the ten-minute timeout end the session too. To revoke the service's Android access, switch it off in Accessibility.
+2. Choose **Hands-free** and tap **Start hands-free**. Allow microphone and notification access. Wait for **Listening**. First use extracts about 71 MB of speech data into private storage.
+3. Say **Milo, open WhatsApp** or **Hey Milo, open YouTube** as one phrase. During a hands-free session **Open YouTube** by itself also works. Wait for **Listening** again before your next command.
+4. Say **Stop listening** to end the session or use the notification or widget. Screen off or ten minutes ends it automatically. To revoke access, turn Milo off in Accessibility.
 
-Speech needs Android's on-device recogniser and an installed language pack. The microphone is requested on first use. If your phone lacks offline recognition, use the keyboard.
+## Widget and Quick Settings
 
-## Hey Milo
+Use **Add home screen widget** or **Add Quick Settings tile**. Starting from either shortcut uses Quick commands and your saved voice choice. If you have never chosen a mode, the shortcut offers Hands-free or Tap only. Tap the shortcut again to stop. The built-in widget can update in place after an upgrade.
 
-1. On the main screen tap **Teach my voice**. Allow the microphone and notifications. Tap **Record** for each of three examples of “Hey Milo”. Leave a short pause after each one.
-2. Select **Listen during this session** and tap **Start Milo**. While the floating button shows **Milo •**, say **Hey Milo** by itself. Wait for the beep or the listening panel, then say **Open Calculator**. Speech availability depends on the phone and its offline language pack.
-3. Use **Mute** in the notification to end wake listening while keeping typed controls. **Stop session** ends both. Wake listening pauses during tasks and reviews. Turn it back on by starting a new session. **Delete my voice profile** removes the stored patterns when the session is off.
+- **Starting** means the microphone or speech model is being prepared. **Listening** means the live engine has opened the microphone. The microphone pauses during tasks, reviews and text entry.
+- **Mic busy** or **No audio** indicates Android is suppressing the input or Milo is receiving silence. Try again without a screen recorder or call. **Mic off** means tap-only control.
+- **Working** means a command was detected. Tapping the floating Milo button opens the manual command panel. Hold the button to move it to the opposite edge.
 
-The detector compares short sound patterns to your three examples locally. It keeps derived voice features in app-private storage outside backups. The phrase is learned acoustically and can match similar sounds or other people. It does not authenticate you. Audio for a command goes to Android's on-device recogniser. No microphone audio goes to OpenRouter. A foreground microphone notification stays visible during wake mode. Screen off or ten minutes ends the session. No automatic start at boot or from a locked screen.
+## Voice options
 
-**Add Quick Settings tile** and **Add home screen widget** request launcher shortcuts. Each starts Quick commands with the wake word off or stops the current session. They require support from the device launcher.
+**Hands-free** runs a bundled Vosk English recogniser locally during an unlocked session. It accepts launches for supported installed app names and short commands such as **Go home**, **Go back**, **Swipe left**, **Scroll down**, **Mute microphone** and **Stop listening**. These navigation commands run immediately in hands-free mode. A nearby speaker or video can trigger them. Mute when privacy matters. The automatic command list cannot confirm sends or approve a cloud request.
+
+For a longer command, say **Hey Milo** by itself, pause and wait for the listening panel or beep, then dictate. This path and **Speak on device** need Android on-device speech recognition and its language pack. If offline dictation is unavailable, short hands-free commands still work. Names and accents can be misheard.
+
+**Trained Hey Milo** retains the earlier two-part wake mode. Tap **Teach my voice** and record three examples. Wait for the beep between the wake word and your command. Derived sound patterns stay in private app storage until you use **Delete my voice profile**. They are not a voice password.
+
+**Tap only** keeps ambient listening off. Use the floating **Milo** button to type or speak once. The app does not send microphone audio to OpenRouter, start listening at boot or keep listening with the screen locked.
 
 See the [capability comparison with Joyride](CAPABILITIES.md) and [test scope](TESTING.md).
 
@@ -32,10 +38,10 @@ See the [capability comparison with Joyride](CAPABILITIES.md) and [test scope](T
 - **Open Spotify** looks up Android launcher activities in the current profile, including apps on other pages. A unique exact match launches directly. For ambiguous names choose from the list. If no match is available, Milo can try accessible home pages and ask you to confirm a shortcut.
 - **Open WhatsApp, go to Dad and send a message saying I am on my way** searches for an exact name. If the text is missing, Milo asks for it. It tries search, scrolls in both directions and can try the contact picker. It reads the chat title and draft again when you tap **Send to Dad**. Verify who is in the chat yourself. A display name is not a unique identifier. Cancel can leave a draft behind.
 - **Open app drawer** uses the current launcher's all-apps action when available.
-- **Swipe left**, **Point to Search**, **Drag Music to Games**, **Cursor left** and **Backspace** require a separate review. Gestures use the current app window. Drag needs two distinct labelled targets. Cursor controls require a focused text field with no selection.
+- **Swipe left**, **Point to Search**, **Drag Music to Games**, **Cursor left** and **Backspace** require review in the manual panel. Gestures use the current app window. Drag needs two distinct labelled targets. Cursor controls require a focused text field with no selection.
 - **Find Downloads in Files** looks for a matching labelled result and lets you approve the tap. Only use non-sensitive queries. Search text may reach the app's own servers.
 
-These English shortcuts work in all modes. The app needs Android to expose the correct labels, scroll actions and WhatsApp view IDs. The controls can stop on timeouts, repeated screens, ambiguous names or unsupported layouts. They do not solve arbitrary tasks. By default the microphone is off. Start dictation explicitly or enable the optional wake word for one session.
+These English shortcuts work in all modes. The app needs Android to expose the correct labels, scroll actions and WhatsApp view IDs. The controls can stop on timeouts, repeated screens, ambiguous names or unsupported layouts. They do not solve arbitrary tasks. Choose Tap only to keep the microphone off between dictations.
 
 ## Royal Kingdom experiment
 
@@ -51,7 +57,7 @@ The reader recognises four ordinary colours and skips uncertain cells. Limited o
 
 | Mode | What it does | Setup |
 | --- | --- | --- |
-| Quick commands | Exact English instructions in all three modes | No model, key or internet needed |
+| Quick commands | Exact English instructions in all three modes | No extra downloads, key or internet needed |
 | Qwen | Matches less literal requests to a short list of controls on the phone | Import the verified model once |
 | OpenRouter | Shows the outgoing request for approval and asks a free model to select a control | Enter your own [key](https://openrouter.ai/settings/keys) each session |
 
@@ -86,7 +92,9 @@ Use JDK 21 and an Android SDK with platform 35 and the build tools requested by 
 
 On Windows use `gradlew.bat :app:testDebugUnitTest :app:assembleDebug`. The output is `app/build/outputs/apk/debug/app-debug.apk`. Keep the signing key private. A build signed by a different key requires uninstalling the previous copy, which removes its private model.
 
-For a Java-only build without the ARM64 Qwen library, use `./gradlew -Pportable=true :app:testDebugUnitTest :app:assembleDebug`. Its APK goes to `app/build/portable/outputs/apk/debug/app-debug.apk`. This build is intended for other Android 13+ architectures, including 32-bit ARM. It retains Quick commands, OpenRouter and local wake detection. Both builds use the same Android application ID as OpenRide. Signing certificates must match for in-place updates.
+For a 32-bit and 64-bit ARM build without the Qwen library, use `./gradlew -Pportable=true :app:testDebugUnitTest :app:assembleDebug`. Its APK goes to `app/build/portable/outputs/apk/debug/app-debug.apk`. Both ARM builds require Android 13+. It retains Quick commands, OpenRouter and local wake detection. Both builds use the same Android application ID as OpenRide. Signing certificates must match for in-place updates.
+
+The first build downloads the [Vosk English model](https://alphacephei.com/vosk/models) and verifies its SHA-256. For offline rebuilds, keep the cached model in `.gradle/speech/vosk-model-small-en-us-0.15.zip` and cache the Maven dependencies. The app needs no runtime speech download for short voice commands.
 
 ## Credits
 

@@ -70,7 +70,46 @@ public final class Controls extends AccessibilityService {
   private String token = "";
   private volatile boolean active;
   private boolean left, idle;
-  boolean wakeEnabled;
+  boolean wakeEnabled, liveVoice;
+  String voiceStatus = "Mic off";
+  private Button voiceButton;
+
+  void voiceState(String value) {
+    voiceStatus = value;
+    if (voiceButton != null) voiceButton.setText("Milo\n" + value);
+    Shortcuts.update(this);
+  }
+
+  void heard(String cmd) {
+    if (!readyToWake()) return;
+    switch (cmd) {
+      case "stop" -> stop();
+      case "mute" -> mute();
+      case "listen" -> speak(true);
+      default -> {
+        if (VoiceCommands.navigation(cmd)) {
+          remove();
+          int id = ++ticket;
+          main.postDelayed(
+              () -> {
+                if (!current(id)) return;
+                try {
+                  Screen s = Screen.read(this, cmd);
+                  int at = s == null ? -1 : Planner.exact(cmd, s.names());
+                  if (at < 0 || !s.apply(at)) toast("That navigation action is unavailable.");
+                } catch (RuntimeException e) {
+                  toast("The screen changed.");
+                }
+                bubble();
+              },
+              240);
+        } else if (cmd.startsWith("open ") && !cmd.equals("open app drawer")) {
+          startGoal(new Goal(cmd.substring(5), "", false, ""));
+        } else prepare(cmd);
+      }
+    }
+  }
+
   private int listeningTicket = -1;
 
   boolean readyToWake() {
@@ -79,7 +118,10 @@ public final class Controls extends AccessibilityService {
 
   void mute() {
     wakeEnabled = false;
+    liveVoice = false;
+    voiceStatus = "Mic off";
     WakeService.close();
+    Shortcuts.update(this);
     if (current(listeningTicket)) {
       Dictation.cancelActive();
       bubble();
@@ -163,6 +205,8 @@ public final class Controls extends AccessibilityService {
   void stop() {
     forgetTask();
     wakeEnabled = false;
+    liveVoice = false;
+    voiceStatus = "Mic off";
     WakeService.close();
     Dictation.cancelActive();
     active = false;
@@ -176,6 +220,7 @@ public final class Controls extends AccessibilityService {
 
   void remove() {
     idle = false;
+    voiceButton = null;
     WakeService.pause();
     if (view != null) {
       if (view.isAttachedToWindow()) {
@@ -193,7 +238,7 @@ public final class Controls extends AccessibilityService {
     int flags = FLAG_SECURE | FLAG_NOT_TOUCH_MODAL | (focus ? 0 : FLAG_NOT_FOCUSABLE);
     int width =
         small
-            ? dp(this, 86)
+            ? dp(this, wakeEnabled ? 108 : 86)
             : Math.min(
                 dp(this, 365), wm.getCurrentWindowMetrics().getBounds().width() - dp(this, 24));
     WindowManager.LayoutParams p =
@@ -224,7 +269,9 @@ public final class Controls extends AccessibilityService {
     ticket++;
     if (!active) return;
     LinearLayout b = box(this, INK, 4);
-    Button ride = button(b, wakeEnabled ? "Milo •" : "Milo", true, () -> entry(""));
+    if (wakeEnabled) voiceStatus = "Starting";
+    Button ride = button(b, wakeEnabled ? "Milo\n" + voiceStatus : "Milo", true, () -> entry(""));
+    if (wakeEnabled) ride.setTextSize(14);
     ride.setOnLongClickListener(
         v -> {
           left = !left;
@@ -233,6 +280,7 @@ public final class Controls extends AccessibilityService {
         });
     show(b, false, true);
     idle = active;
+    voiceButton = ride;
     int id = ticket;
     main.postDelayed(
         () -> {
@@ -289,7 +337,7 @@ public final class Controls extends AccessibilityService {
     if (wakeEnabled)
       button(
           l,
-          "Mute Hey Milo",
+          "Mute microphone",
           false,
           () -> {
             mute();

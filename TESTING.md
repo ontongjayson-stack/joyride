@@ -1,8 +1,14 @@
-# Milo 0.3.0 test notes
+# Milo 0.4.0 test notes
 
 ## Reproducible checks
 
 Run the Android unit tests described in the README. They cover shortcut mapping, duplicate and partial targets, out-of-list replies, password input variations, risky labels, request construction, response parsing and invalid model import. They do not run a device, the ARM JNI bridge or a live OpenRouter account.
+
+## Hands-free checks
+
+VoiceCommandsTest covers prefix variations, consecutive launches, stop and mute, unknown words, embedded speech and navigation. An offline replay used the small English Vosk 0.15 model, desktop native decoder 0.3.45 and a representative app list. It recognised two requests to open WhatsApp and three to open YouTube without treating the surrounding explanation as a command. This also passed with a fresh recogniser after each command. The recording is private and excluded from the repository. Android uses Vosk 0.3.75. This check cannot validate Android microphone access, gesture delivery or app launch.
+
+On a physical device, start from the widget, choose Hands-free, approve microphone and notification access, and wait for Listening. Issue two launches without opening the panel. Verify that muting and stopping work and no audio is captured after screen off. Restart through the tile. Check saved Tap only and trained modes separately. Try a competing microphone user and confirm status and recovery.
 
 ## Wake-word checks
 
@@ -59,5 +65,5 @@ A separate numeric prompt gave one correct result out of eight. This small devel
 7. With a test profile, launch an app absent from the current home page. Search for a non-visible test chat and cancel the draft. Verify the recipient, duplicate-name and existing-draft cases without sending to a real contact.
 8. On Android 14+ in an authorised test environment, check Watch and Suggest first. Switch apps, lock the device and try a changed board. Verify cancellation, window isolation, overlay visibility and memory use. Test gestures only in a permitted environment. No live game account was used for the development checks.
 9. On a test phone, teach the phrase with three distinct samples. Try five fresh utterances in a quiet room, then repeat in background noise. Test unrelated speech for ten minutes. Record missed and accidental activations, handoff latency, and battery use. Test denied microphone and notification permissions. Repeat after deleting the profile.
-10. Verify the microphone indicator goes away during a task, on mute, screen off, session stop and timeout. Confirm that the foreground notification can stop the session, and that the tile and widget only start Quick commands. Check the locked-screen case.
+10. Verify the microphone indicator goes away during a task, on mute, screen off, session stop and timeout. Confirm that the foreground notification can stop the session, and that the tile and widget start Quick commands with the saved voice mode. Check the locked-screen case.
 11. Review a swipe, drag, point and cursor command. Switch apps before approving and verify no gesture crosses windows. Try duplicate labels and a changed draft. Test the portable build on 32-bit ARM separately.
