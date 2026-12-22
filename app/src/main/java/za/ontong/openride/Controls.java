@@ -16,6 +16,45 @@ import java.util.List;
 
 public final class Controls extends AccessibilityService {
   static Controls instance;
+  Journey journey;
+  Round round;
+  Puzzle.Preferences preferences = new Puzzle.Preferences();
+  private Goal pendingMessage;
+
+  boolean current(int id) {
+    return active && id == ticket;
+  }
+
+  void forgetTask() {
+    pendingMessage = null;
+    if (journey != null) journey.cancel();
+    journey = null;
+    if (round != null) round.cancel();
+    round = null;
+  }
+
+  void startGoal(Goal task) {
+    if (!task.valid()) {
+      fail("Use a clear app, contact and non-sensitive message.");
+      return;
+    }
+    if (task.message && task.body.isEmpty()) {
+      pendingMessage = task;
+      entry("");
+      return;
+    }
+    forgetTask();
+    int id = ++ticket;
+    remove();
+    journey = new Journey(this, task, id);
+    Journey next = journey;
+    main.postDelayed(
+        () -> {
+          if (current(id)) next.start();
+        },
+        320);
+  }
+
   private final Handler main = new Handler(Looper.getMainLooper());
   private final BroadcastReceiver lock =
       new BroadcastReceiver() {
@@ -45,7 +84,7 @@ public final class Controls extends AccessibilityService {
 
   @Override
   public void onAccessibilityEvent(AccessibilityEvent event) {
-    /* Read only on explicit command. */
+    /* Poll only during a user-requested task. */
   }
 
   @Override
@@ -78,7 +117,9 @@ public final class Controls extends AccessibilityService {
   }
 
   void stop() {
+    forgetTask();
     active = false;
+    preferences = new Puzzle.Preferences();
     ticket++;
     token = "";
     main.removeCallbacksAndMessages(null);
@@ -129,6 +170,7 @@ public final class Controls extends AccessibilityService {
   }
 
   void bubble() {
+    forgetTask();
     ticket++;
     if (!active) return;
     LinearLayout b = box(this, INK, 4);
@@ -158,11 +200,34 @@ public final class Controls extends AccessibilityService {
 
   void entry(String previous) {
     LinearLayout l = panel();
-    text(l, "What should I do?", 21, WHITE);
-    EditText e = input(l, "Try “Tap Search”");
+    boolean writing = pendingMessage != null;
+    text(
+        l,
+        writing ? "What should I tell " + pendingMessage.target + "?" : "What should I do?",
+        21,
+        WHITE);
+    EditText e = input(l, writing ? "Your message" : "Try “Open YouTube”");
     e.setText(previous);
-    e.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(160)});
-    button(l, "Review command", true, () -> prepare(e.getText().toString()));
+    e.setFilters(
+        new android.text.InputFilter[] {
+          new android.text.InputFilter.LengthFilter(writing ? 400 : 480)
+        });
+    if (!writing)
+      text(l, "App commands run as soon as you speak. You confirm before sending.", 14, MUTED);
+    button(
+        l,
+        writing ? "Find chat and prepare draft" : "Run command",
+        true,
+        () -> {
+          if (writing && pendingMessage != null) {
+            String body = e.getText().toString().trim();
+            if (!Goal.validBody(body)) {
+              e.setError("Enter a non-sensitive message");
+              return;
+            }
+            startGoal(pendingMessage.withBody(body));
+          } else prepare(e.getText().toString());
+        });
     button(
         l,
         "Speak on device",
@@ -191,7 +256,24 @@ public final class Controls extends AccessibilityService {
     if (!active || ticket != id) return;
     ++ticket;
     if (goal == null) fail("Offline speech unavailable. Check your language pack or type instead.");
-    else entry(goal);
+    else {
+      // Allow the dictation activity to finish and restore the caller's window.
+      int recorded = ticket;
+      main.postDelayed(
+          () -> {
+            if (!current(recorded) || !Screen.unlocked(this)) return;
+            if (pendingMessage != null) {
+              if (Goal.validBody(goal)) startGoal(pendingMessage.withBody(goal.trim()));
+              else entry("");
+              return;
+            }
+            Goal action = goal.length() <= 480 ? Goal.parse(goal) : null;
+            if (Round.command(goal) != null
+                || action != null && action.valid() && !action.app.isEmpty()) prepare(goal);
+            else entry(goal);
+          },
+          450);
+    }
   }
 
   void fail(String reason) {
@@ -201,6 +283,31 @@ public final class Controls extends AccessibilityService {
 
   void prepare(String raw) {
     String goal = raw.trim().replaceFirst("(?i)^please\\s+", "");
+    if (goal.length() > 480 || goal.matches("(?s).*[\\p{Cc}\\p{Cf}].*")) {
+      fail("Use a shorter, single-line instruction.");
+      return;
+    }
+    Round.Mode game = Round.command(goal);
+    if (game != null) {
+      forgetTask();
+      int id = ++ticket;
+      remove();
+      Round next = new Round(this, id, game);
+      round = next;
+      main.postDelayed(
+          () -> {
+            if (current(id)) next.start();
+          },
+          450);
+      return;
+    }
+    Goal route = Goal.parse(goal);
+    if (route != null) {
+      if (!route.app.isEmpty() || goal.matches("(?i)^(find|look for|search for) .*")) {
+        startGoal(route);
+        return;
+      }
+    }
     if (goal.isEmpty()
         || goal.length() > 160
         || !goal.equals(Planner.clean(goal))
@@ -237,6 +344,11 @@ public final class Controls extends AccessibilityService {
     }
     if (i == -2) {
       fail("Multiple matching controls. Tap the one you want manually.");
+      return;
+    }
+    Goal route = Goal.parse(s.goal);
+    if (route != null && route.app.isEmpty()) {
+      startGoal(route);
       return;
     }
     if (mode == 0

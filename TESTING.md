@@ -1,8 +1,14 @@
-# OpenRide 0.1.0 test notes
+# OpenRide 0.2.0 test notes
 
 ## Reproducible checks
 
 Run the Android unit tests described in the README. They cover shortcut mapping, duplicate and partial targets, out-of-list replies, password input variations, risky labels, request construction, response parsing and invalid model import. They do not run a device, the ARM JNI bridge or a live OpenRouter account.
+
+## Navigation and board checks
+
+The Java tests simulate launcher results, inaccessible pages, missing text, contact search, changed recipients, changed drafts, duplicate names and send confirmation. Game tests use synthetic colours and board states. They cover split and rectangular layouts, rejected frames, line and square swaps, preference inference and stopping after an ineffective swipe.
+
+A development check on one portrait screenshot detected an 8 by 11 grid, classified all 67 ordinary tiles correctly against a manual annotation and ignored the other 21 cells. It found 15 candidate swaps. A separate check using three small video previews found four candidate swaps in the side sections of one split board and rejected the two other previews. Frames were tested individually. These are calibration samples, not independent accuracy measurements or a live play test. No screenshots or video frames are included here.
 
 ## Model check
 
@@ -37,3 +43,6 @@ A separate numeric prompt gave one correct result out of eight. This small devel
 4. Import the verified model. Try natural language in airplane mode. Measure the time to a suggestion, peak memory and battery use on your specific phone.
 5. Using non-private content, test the cloud preview and cancel path. Verify one live free-model response, an invalid key and a rate limit. Do not paste API keys in issue reports.
 6. Confirm turning off the screen, stopping manually and waiting ten minutes all dismiss the overlay. Disable the service when finished.
+
+7. With a test profile, launch an app absent from the current home page. Search for a non-visible test chat and cancel the draft. Verify the recipient, duplicate-name and existing-draft cases without sending to a real contact.
+8. On Android 14+ in an authorised test environment, check Watch and Suggest first. Switch apps, lock the device and try a changed board. Verify cancellation, window isolation, overlay visibility and memory use. Test gestures only in a permitted environment. No live game account was used for the development checks.

@@ -2,9 +2,9 @@
 
 # OpenRide for Android
 
-A voice and text controller for Android 13+ on 64-bit ARM phones. This experimental fork of [Joyride](https://github.com/fundotinc/joyride) runs independently of ChatGPT and Skydive. It offers quick commands, on-device Qwen and OpenRouter. Each command proposes one action for you to approve.
+A voice and text controller for Android 13+ on 64-bit ARM phones. This experimental fork of [Joyride](https://github.com/fundotinc/joyride) runs independently of ChatGPT and Skydive. It offers quick commands, on-device Qwen and OpenRouter. App launches, search and navigation can run several steps from a single request. Sending a WhatsApp message always requires a separate tap.
 
-**Status** • 0.1.0 prototype. Physical-device tests are pending. Start with a calculator or another app without private data. The original Joyride code remains on the fork's main branch.
+**Status** • 0.2.0 debug prototype. Physical-device tests are pending. Start with a calculator or another app without private data. The original Joyride code remains on the fork's main branch.
 
 ## First run
 
@@ -14,6 +14,24 @@ A voice and text controller for Android 13+ on 64-bit ARM phones. This experimen
 4. Hold **Ride** to swap sides. **Cancel** dismisses a step. **Stop session** ends control. Screen off and the ten-minute timeout end the session too. To revoke the service's Android access, switch it off in Accessibility.
 
 Speech needs Android's on-device recogniser and an installed language pack. The microphone is requested on first use. If your phone lacks offline recognition, use the keyboard.
+
+## Ask once
+
+- **Open Spotify** looks up Android launcher activities in the current profile, including apps on other pages. A unique exact match launches directly. For ambiguous names choose from the list. If no match is available, OpenRide can try accessible home pages and ask you to confirm a shortcut.
+- **Open WhatsApp, go to Dad and send a message saying I am on my way** searches for an exact name. If the text is missing, OpenRide asks for it. It tries search, scrolls in both directions and can try the contact picker. It reads the chat title and draft again when you tap **Send to Dad**. Verify who is in the chat yourself. A display name is not a unique identifier. Cancel can leave a draft behind.
+- **Find Downloads in Files** looks for a matching labelled result and lets you approve the tap. Only use non-sensitive queries. Search text may reach the app's own servers.
+
+These English shortcuts work in all modes. The app needs Android to expose the correct labels, scroll actions and WhatsApp view IDs. The controls can stop on timeouts, repeated screens, ambiguous names or unsupported layouts. They do not solve arbitrary tasks. OpenRide listens only when you tap **Speak on device**.
+
+## Royal Kingdom experiment
+
+Requires Android 14+ with the game open in portrait. Use **Ride** in the game. The game window is sampled locally. No game pictures are saved or sent to a model. Observation and gestures end on cancellation, window changes, a four-minute command limit or session expiry.
+
+1. Say **Watch my screen** on an open board. Play at a normal pace, pausing to let tiles settle. Tap **Done** when finished. Two matching observations are required. The count goes up only when a board change strongly suggests one swap.
+2. Open the next board yourself in the same session. **Suggest a move** displays one direction with row and column counted from the upper left. A local solver checks lines and squares, favouring observed colours, direction and board region among similar moves. These counts expire when the session ends. It cannot learn a whole game or replay touch events.
+3. **Play the next round** shows a separate warning. [Dream Games prohibits bots](https://www.dreamgames.com/en/terms) and [penalties include lost items and tournament bans](https://dreamgames.helpshift.com/hc/en/6-royal-kingdom-1676903479/faq/133-cheating/). Avoid automated play on your account. If explicitly approved, this attempts up to 36 ordinary adjacent swaps on the current recognised gold-framed grid, rechecking after each move. Use **Stop** to cancel further moves. A gesture already dispatched may finish.
+
+The reader recognises four ordinary colours and skips uncertain cells. Limited observation and hints are also available on the outer sections of a split nine-column board. The partial reader cannot trigger gestures. Blockers, goals, cascades, power-ups, remaining turns and special levels are not understood. Detection may fail or make mistakes. There are no menu, purchase, booster-button or level-start actions in this mode.
 
 ## Choosing a mode
 
@@ -25,7 +43,7 @@ Speech needs Android's on-device recogniser and an installed language pack. The 
 
 Try **Open Calculator**, **Tap Search**, **Scroll down**, **Go back**, or **Type hello** in an already focused, empty text field. App and button names must match what Android exposes. For an AI example, open an app with a labelled Search button and ask **I want to find something**. The choices depend on what the app exposes to Accessibility. Some apps, games and custom-drawn screens expose very little.
 
-The AI sees a list of actions, with at most 18 entries. It cannot see pixels, run arbitrary commands, type generated text or perform an unattended sequence. Scroll works on the first accessible scroll container. The app may refuse ambiguous labels, changed screens, settings or password fields. English keyword filters are incomplete. Never use it for money, authentication, private messages or consequential actions.
+The AI sees a list of actions, with at most 18 entries. It cannot see pixels, run arbitrary commands, type generated text or perform an unattended sequence. Scroll works on the first accessible scroll container. The app may refuse ambiguous labels, changed screens, settings or password fields. English keyword filters are incomplete. Keep sensitive content, money and authentication out of commands.
 
 ### Local model
 

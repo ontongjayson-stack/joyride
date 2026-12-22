@@ -44,7 +44,7 @@ public final class MainActivity extends Activity {
     text(body, "OpenRide", 36, WHITE);
     text(
         body,
-        "Control your phone one step at a time. Review every action before it runs.",
+        "Ask once. OpenRide can open apps, search and scroll for you. You confirm before it sends.",
         16,
         MUTED);
     status = text(body, "", 14, MINT);
@@ -142,10 +142,17 @@ public final class MainActivity extends Activity {
             });
     text(
         body,
-        "Try “Open Calculator”, “Tap Search”, “Scroll down”, “Go back” or “Type hello” in a focused"
-            + " empty field. Exact commands always stay on this device.",
+        "Try “Open Spotify” or “WhatsApp Dad saying I’m on my way”. App lookup and WhatsApp tasks"
+            + " stay on this device. Cancel before sending leaves a draft.",
         15,
         MUTED);
+    text(
+        body,
+        "Royal Kingdom on Android 14+ • Say “Watch my screen”, “Suggest a move” or “Play the next"
+            + " round”. Game commands analyse the game window on this phone. Play requires your"
+            + " approval and can risk your account.",
+        14,
+        ORANGE);
     text(
         body,
         "Tap the floating Ride button in another app. Stop ends the session. Screen off or 10"
@@ -159,7 +166,7 @@ public final class MainActivity extends Activity {
         () -> {
           try (InputStream in = getAssets().open("NOTICES.txt")) {
             new AlertDialog.Builder(this)
-                .setTitle("OpenRide • 0.1.0")
+                .setTitle("OpenRide • 0.2.0")
                 .setMessage(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
                 .setPositiveButton("Close", null)
                 .show();

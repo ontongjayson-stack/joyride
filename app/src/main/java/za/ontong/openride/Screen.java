@@ -36,6 +36,11 @@ final class Screen {
         && c.getSystemService(PowerManager.class).isInteractive();
   }
 
+  static boolean blocked(String pkg) {
+    return pkg.matches(
+        "(?i).*(systemui|permissioncontroller|packageinstaller|\\.settings$|bank|wallet|authenticator|password|keychain|keyguard|\\.securitycenter).*");
+  }
+
   static Screen read(Controls c, String goal) {
     if (!unlocked(c)) return null;
     for (AccessibilityWindowInfo w : c.getWindows()) {
@@ -44,10 +49,7 @@ final class Screen {
       AccessibilityNodeInfo root = w.getRoot();
       if (root == null || root.getPackageName() == null) return null;
       String pkg = root.getPackageName().toString();
-      if (pkg.equals(c.getPackageName())
-          || pkg.matches(
-              "(?i).*(systemui|permissioncontroller|packageinstaller|\\.settings$|bank|wallet|authenticator|password|keychain|keyguard|\\.securitycenter).*"))
-        return null;
+      if (pkg.equals(c.getPackageName()) || blocked(pkg)) return null;
       Screen screen = new Screen(c, goal, pkg, w.getId());
       AccessibilityNodeInfo field = root.findFocus(FOCUS_INPUT);
       if (field != null && (field.isPassword() || Planner.sensitive(field.getInputType())))
@@ -67,8 +69,6 @@ final class Screen {
                 });
           }
         }
-      } else if (Planner.normal(goal).matches("(open|launch) .+")) {
-        screen.launch();
       } else {
         screen.steps.add(
             new Step(
@@ -103,30 +103,6 @@ final class Screen {
         && app.contentEquals(String.valueOf(n.getPackageName()))
         && !Planner.sensitive(n.getInputType())
         && (n.isShowingHintText() || n.getText() == null || n.getText().length() == 0);
-  }
-
-  void launch() {
-    PackageManager pm = c.getPackageManager();
-    Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-    String target = Planner.normal(goal).split(" ", 2)[1].trim();
-    Set<String> seen = new HashSet<>();
-    for (ResolveInfo info :
-        pm.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))) {
-      String name = Planner.clean(info.loadLabel(pm).toString());
-      String pkg = info.activityInfo.packageName;
-      if (!Planner.normal(name).equals(target) || !seen.add(pkg) || pkg.equals(c.getPackageName()))
-        continue;
-      Intent i = pm.getLaunchIntentForPackage(pkg);
-      if (i != null)
-        steps.add(
-            new Step(
-                "Open " + name,
-                pkg,
-                () -> {
-                  c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                  return true;
-                }));
-    }
   }
 
   void add(AccessibilityNodeInfo n, String name, java.util.function.BooleanSupplier run) {
