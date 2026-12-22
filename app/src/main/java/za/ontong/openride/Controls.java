@@ -69,7 +69,50 @@ public final class Controls extends AccessibilityService {
   private volatile int ticket;
   private String token = "";
   private volatile boolean active;
-  private boolean left;
+  private boolean left, idle;
+  boolean wakeEnabled;
+  private int listeningTicket = -1;
+
+  boolean readyToWake() {
+    return active && idle && wakeEnabled && Screen.unlocked(this);
+  }
+
+  void mute() {
+    wakeEnabled = false;
+    WakeService.close();
+    if (current(listeningTicket)) {
+      Dictation.cancelActive();
+      bubble();
+    } else if (active && idle) bubble();
+  }
+
+  void speak(boolean handsFree) {
+    if (!active || !Screen.unlocked(this)) return;
+    remove();
+    int id = ++ticket;
+    listeningTicket = id;
+    // Let AudioRecord relinquish the microphone before handing off to Android.
+    main.postDelayed(
+        () -> {
+          if (!current(id) || !Screen.unlocked(this)) return;
+          try {
+            startActivity(
+                new Intent(this, Dictation.class)
+                    .putExtra("ticket", id)
+                    .putExtra("handsFree", handsFree)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+          } catch (RuntimeException error) {
+            fail("Voice unavailable. Type your command.");
+            return;
+          }
+          main.postDelayed(
+              () -> {
+                if (current(id)) fail("Voice timed out. Try typing.");
+              },
+              30000);
+        },
+        150);
+  }
 
   private String source() {
     return new String[] {"Quick commands", "Qwen • offline", "OpenRouter • free"}[mode];
@@ -113,12 +156,17 @@ public final class Controls extends AccessibilityService {
     this.token = token;
     active = true;
     bubble();
+    Shortcuts.update(this);
     main.postDelayed(this::stop, 600000);
   }
 
   void stop() {
     forgetTask();
+    wakeEnabled = false;
+    WakeService.close();
+    Dictation.cancelActive();
     active = false;
+    Shortcuts.update(this);
     preferences = new Puzzle.Preferences();
     ticket++;
     token = "";
@@ -127,6 +175,8 @@ public final class Controls extends AccessibilityService {
   }
 
   void remove() {
+    idle = false;
+    WakeService.pause();
     if (view != null) {
       if (view.isAttachedToWindow()) {
         getSystemService(InputMethodManager.class)
@@ -174,7 +224,7 @@ public final class Controls extends AccessibilityService {
     ticket++;
     if (!active) return;
     LinearLayout b = box(this, INK, 4);
-    Button ride = button(b, "Ride", true, () -> entry(""));
+    Button ride = button(b, wakeEnabled ? "Milo •" : "Milo", true, () -> entry(""));
     ride.setOnLongClickListener(
         v -> {
           left = !left;
@@ -182,11 +232,18 @@ public final class Controls extends AccessibilityService {
           return true;
         });
     show(b, false, true);
+    idle = active;
+    int id = ticket;
+    main.postDelayed(
+        () -> {
+          if (current(id) && idle) WakeService.resume(this);
+        },
+        550);
   }
 
   LinearLayout panel() {
     LinearLayout l = box(this, PANEL, 16);
-    text(l, "OpenRide   /   " + source(), 15, MINT);
+    text(l, "Milo   /   " + source(), 15, MINT);
     return l;
   }
 
@@ -228,31 +285,20 @@ public final class Controls extends AccessibilityService {
             startGoal(pendingMessage.withBody(body));
           } else prepare(e.getText().toString());
         });
-    button(
-        l,
-        "Speak on device",
-        false,
-        () -> {
-          remove();
-          int id = ++ticket;
-          try {
-            startActivity(
-                new Intent(this, Dictation.class)
-                    .putExtra("ticket", id)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
-          } catch (RuntimeException error) {
-            fail("Voice unavailable. Type your command.");
-          }
-          main.postDelayed(
-              () -> {
-                if (active && ticket == id) fail("Voice timed out. Try typing.");
-              },
-              30000);
-        });
+    button(l, "Speak on device", false, () -> speak(false));
+    if (wakeEnabled)
+      button(
+          l,
+          "Mute Hey Milo",
+          false,
+          () -> {
+            mute();
+            bubble();
+          });
     finishPanel(l, true);
   }
 
-  void dictated(int id, String goal) {
+  void dictated(int id, String goal, boolean handsFree) {
     if (!active || ticket != id) return;
     ++ticket;
     if (goal == null) fail("Offline speech unavailable. Check your language pack or type instead.");
@@ -265,6 +311,20 @@ public final class Controls extends AccessibilityService {
             if (pendingMessage != null) {
               if (Goal.validBody(goal)) startGoal(pendingMessage.withBody(goal.trim()));
               else entry("");
+              return;
+            }
+            if (handsFree) {
+              String spoken = Planner.normal(goal);
+              if (spoken.matches("stop|stop session|stop milo")) {
+                stop();
+                return;
+              }
+              if (spoken.matches("mute|mute microphone|mute milo")) {
+                mute();
+                bubble();
+                return;
+              }
+              prepare(goal);
               return;
             }
             Goal action = goal.length() <= 480 ? Goal.parse(goal) : null;
@@ -299,6 +359,26 @@ public final class Controls extends AccessibilityService {
             if (current(id)) next.start();
           },
           450);
+      return;
+    }
+    if (Planner.normal(goal).matches("open (the )?(app drawer|all apps)|show all apps")) {
+      try {
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        android.content.pm.ResolveInfo launcher =
+            getPackageManager()
+                .resolveActivity(home, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+        if (launcher == null || launcher.activityInfo == null || !Screen.unlocked(this)) {
+          fail("No available launcher.");
+          return;
+        }
+        startActivity(
+            new Intent(Intent.ACTION_ALL_APPS)
+                .setPackage(launcher.activityInfo.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        bubble();
+      } catch (RuntimeException e) {
+        fail("This launcher does not expose its app drawer.");
+      }
       return;
     }
     Goal route = Goal.parse(goal);
@@ -419,6 +499,35 @@ public final class Controls extends AccessibilityService {
         });
   }
 
+  boolean point(android.graphics.Rect r) {
+    if (!active || !Screen.unlocked(this)) return false;
+    View ring = new View(this);
+    android.graphics.drawable.GradientDrawable border = bg(this, 0x2226c7a0, 14);
+    border.setStroke(dp(this, 3), MINT);
+    ring.setBackground(border);
+    int margin = dp(this, 5);
+    WindowManager.LayoutParams p =
+        new WindowManager.LayoutParams(
+            r.width() + 2 * margin,
+            r.height() + 2 * margin,
+            TYPE_ACCESSIBILITY_OVERLAY,
+            FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCHABLE | FLAG_LAYOUT_IN_SCREEN | FLAG_SECURE,
+            PixelFormat.TRANSLUCENT);
+    p.gravity = Gravity.LEFT | Gravity.TOP;
+    p.x = r.left - margin;
+    p.y = r.top - margin;
+    p.setFitInsetsTypes(0);
+    wm.addView(ring, p);
+    view = ring;
+    int id = ++ticket;
+    main.postDelayed(
+        () -> {
+          if (current(id)) bubble();
+        },
+        2000);
+    return true;
+  }
+
   void review(Screen s, int i) {
     LinearLayout l = panel();
     text(l, "Review this step", 19, WHITE);
@@ -433,14 +542,20 @@ public final class Controls extends AccessibilityService {
         () -> {
           if (!active || ticket != id) return;
           remove();
-          boolean ran;
-          try {
-            ran = s.apply(i);
-          } catch (RuntimeException ex) {
-            ran = false;
-          }
-          if (!ran) toast("Screen changed or action unavailable. Try again.");
-          bubble();
+          main.postDelayed(
+              () -> {
+                if (!current(id)) return;
+                boolean ran;
+                try {
+                  ran = s.apply(i);
+                } catch (RuntimeException ex) {
+                  ran = false;
+                }
+                if (!current(id)) return;
+                if (!ran) toast("Screen changed or action unavailable. Try again.");
+                bubble();
+              },
+              180);
         });
     finishPanel(l, false);
     main.postDelayed(

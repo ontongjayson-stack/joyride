@@ -54,7 +54,9 @@ final class Screen {
       AccessibilityNodeInfo field = root.findFocus(FOCUS_INPUT);
       if (field != null && (field.isPassword() || Planner.sensitive(field.getInputType())))
         return null;
-      if (Planner.normal(goal).startsWith("type ")) {
+      if (Direct.handles(Planner.normal(goal))) {
+        Direct.plan(screen, root, field, Planner.normal(goal));
+      } else if (Planner.normal(goal).startsWith("type ")) {
         if (field != null && screen.writable(field)) {
           String value = goal.substring(goal.indexOf(' ') + 1).trim();
           if (!value.isEmpty() && value.length() <= 160) {

@@ -1,12 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <queries>
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent>
         <intent><action android:name="android.speech.RecognitionService"/></intent>
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
     </queries>
-    <application android:label="OpenRide" android:theme="@style/App" android:icon="@mipmap/ic_launcher"
+    <application android:label="Milo" android:theme="@style/App" android:icon="@mipmap/ic_launcher"
         android:allowBackup="false" android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -17,9 +20,20 @@
         <activity android:name=".Dictation" android:exported="false" android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Material.Dialog.NoActionBar"/>
         <service android:name=".Controls" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:exported="true" android:label="OpenRide controls">
+            android:exported="true" android:label="Milo controls">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility"/>
         </service>
+        <service android:name=".WakeService" android:foregroundServiceType="microphone" android:exported="false" android:stopWithTask="true"/>
+        <activity android:name=".Shortcuts$Toggle" android:exported="false" android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" android:taskAffinity="" android:excludeFromRecents="true"/>
+        <service android:name=".Shortcuts$QuickTile" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:icon="@drawable/milo_status" android:label="Milo">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="true"/>
+        </service>
+        <receiver android:name=".Shortcuts" android:exported="false" android:label="Milo">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/milo_widget"/>
+        </receiver>
     </application>
 </manifest>

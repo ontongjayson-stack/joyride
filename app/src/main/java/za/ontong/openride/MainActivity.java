@@ -18,6 +18,7 @@ public final class MainActivity extends Activity {
   }
 
   private TextView status, info;
+  private VoiceSetup voice;
   private EditText key;
   private Button start, enable;
   private RadioGroup modes;
@@ -41,12 +42,19 @@ public final class MainActivity extends Activity {
     ImageView mark = new ImageView(this);
     mark.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
     body.addView(mark, dp(this, 62), dp(this, 62));
-    text(body, "OpenRide", 36, WHITE);
+    text(body, "Milo", 36, WHITE);
     text(
         body,
-        "Ask once. OpenRide can open apps, search and scroll for you. You confirm before it sends.",
+        "Ask once. Milo can open apps, search and scroll for you. You confirm before it sends.",
         16,
         MUTED);
+    text(
+        body,
+        "Android controls can read app labels and interact with your screen. Only explicit game"
+            + " commands sample the Royal Kingdom window. Keep Play Protect on. If installation or"
+            + " access is blocked, stop here.",
+        14,
+        ORANGE);
     status = text(body, "", 14, MINT);
     enable =
         button(
@@ -69,6 +77,7 @@ public final class MainActivity extends Activity {
       r.setTextColor(WHITE);
       modes.addView(r);
     }
+    if (!BuildConfig.HAS_QWEN) modes.getChildAt(1).setVisibility(View.GONE);
     LinearLayout local = box(this, PANEL, 14);
     body.addView(local);
     info = text(local, "", 15, MUTED);
@@ -111,10 +120,11 @@ public final class MainActivity extends Activity {
           if (n != 2) key.setText("");
         });
     modes.check(modes.getChildAt(0).getId());
+    voice = new VoiceSetup(this, body);
     start =
         button(
             body,
-            "Start OpenRide",
+            "Start Milo",
             true,
             () -> {
               Controls c = Controls.instance;
@@ -136,9 +146,12 @@ public final class MainActivity extends Activity {
                 info.setText("Import Qwen before starting.");
                 return;
               }
+              if (!voice.canStart()) return;
               c.start(mode(), token);
+              boolean starting = voice.start(c);
               key.setText("");
-              moveTaskToBack(true);
+              refresh();
+              if (!starting) moveTaskToBack(true);
             });
     text(
         body,
@@ -155,10 +168,17 @@ public final class MainActivity extends Activity {
         ORANGE);
     text(
         body,
-        "Tap the floating Ride button in another app. Stop ends the session. Screen off or 10"
+        "Tap the floating Milo button in another app. Stop ends the session. Screen off or 10"
             + " minutes also ends it.",
         14,
         MUTED);
+    text(
+        body,
+        "Shortcuts start Quick commands with the wake word off. Tap again to stop.",
+        14,
+        MUTED);
+    button(body, "Add Quick Settings tile", false, () -> Shortcuts.tile(this));
+    button(body, "Add home screen widget", false, () -> Shortcuts.widget(this));
     button(
         body,
         "Credits and licences",
@@ -166,7 +186,7 @@ public final class MainActivity extends Activity {
         () -> {
           try (InputStream in = getAssets().open("NOTICES.txt")) {
             new AlertDialog.Builder(this)
-                .setTitle("OpenRide • 0.2.0")
+                .setTitle("Milo • 0.3.0")
                 .setMessage(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
                 .setPositiveButton("Close", null)
                 .show();
@@ -192,16 +212,35 @@ public final class MainActivity extends Activity {
     Toast.makeText(this, s, Toast.LENGTH_LONG).show();
   }
 
+  @Override
+  public void onRequestPermissionsResult(int code, String[] ps, int[] results) {
+    super.onRequestPermissionsResult(code, ps, results);
+    voice.granted(code);
+  }
+
+  @Override
+  protected void onPause() {
+    voice.pause();
+    super.onPause();
+  }
+
+  @Override
+  protected void onDestroy() {
+    voice.destroy();
+    super.onDestroy();
+  }
+
   void refresh() {
+    voice.refresh();
     Controls c = Controls.instance;
     boolean on = c != null && c.running();
     enable.setVisibility(c == null ? View.VISIBLE : View.GONE);
     start.setEnabled(c != null);
     start.setAlpha(c == null ? .45f : 1f);
-    start.setText(on ? "Stop current session" : "Start OpenRide");
+    start.setText(on ? "Stop current session" : "Start Milo");
     status.setText(
         c == null
-            ? "Enable OpenRide in Accessibility to start."
+            ? "Enable Milo in Accessibility to start."
             : on ? "Session active" : "Android controls ready");
   }
 

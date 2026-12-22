@@ -1,8 +1,20 @@
-# OpenRide 0.2.0 test notes
+# Milo 0.3.0 test notes
 
 ## Reproducible checks
 
 Run the Android unit tests described in the README. They cover shortcut mapping, duplicate and partial targets, out-of-list replies, password input variations, risky labels, request construction, response parsing and invalid model import. They do not run a device, the ARM JNI bridge or a live OpenRouter account.
+
+## Wake-word checks
+
+The unit suite includes voice segmentation, silence, overly long speech, different sound sequences, time stretching, corrupted profiles and basic editing commands. The optional host check requires a JDK and FFmpeg with Flite.
+
+```sh
+mkdir -p build/voice-check
+javac -d build/voice-check app/src/main/java/za/ontong/openride/WakeWord.java tools/WakeAudioCheck.java
+java -cp build/voice-check za.ontong.openride.WakeAudioCheck
+```
+
+The development run enrolled four synthetic voices separately. The local matcher detected 11 of 12 speed- and noise-adjusted versions of the enrolment phrases. Four of the 80 other synthetic utterances triggered it, all saying “Hey my low”. Some clips informed threshold selection. These are variants of the same synthesised phrase and cannot establish real wake accuracy or false activations per hour.
 
 ## Navigation and board checks
 
@@ -46,3 +58,6 @@ A separate numeric prompt gave one correct result out of eight. This small devel
 
 7. With a test profile, launch an app absent from the current home page. Search for a non-visible test chat and cancel the draft. Verify the recipient, duplicate-name and existing-draft cases without sending to a real contact.
 8. On Android 14+ in an authorised test environment, check Watch and Suggest first. Switch apps, lock the device and try a changed board. Verify cancellation, window isolation, overlay visibility and memory use. Test gestures only in a permitted environment. No live game account was used for the development checks.
+9. On a test phone, teach the phrase with three distinct samples. Try five fresh utterances in a quiet room, then repeat in background noise. Test unrelated speech for ten minutes. Record missed and accidental activations, handoff latency, and battery use. Test denied microphone and notification permissions. Repeat after deleting the profile.
+10. Verify the microphone indicator goes away during a task, on mute, screen off, session stop and timeout. Confirm that the foreground notification can stop the session, and that the tile and widget only start Quick commands. Check the locked-screen case.
+11. Review a swipe, drag, point and cursor command. Switch apps before approving and verify no gesture crosses windows. Try duplicate labels and a changed draft. Test the portable build on 32-bit ARM separately.

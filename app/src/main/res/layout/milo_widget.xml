@@ -1,0 +1,4 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/milo_toggle" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:textColor="#82E4C8" android:textSize="17sp" android:textStyle="bold"
+    android:gravity="center" android:background="#172A30" android:text="Start Milo"/>

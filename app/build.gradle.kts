@@ -1,14 +1,19 @@
 import java.security.MessageDigest
 plugins { id("com.android.application") }
+// Omit the ARM64-only inference library for a portable Java-only build.
+val portable = providers.gradleProperty("portable").orNull == "true"
+if (portable) layout.buildDirectory.set(layout.projectDirectory.dir("build/portable"))
 android {
+    buildFeatures { buildConfig = true }
     namespace = "za.ontong.openride"
     compileSdk = 35
     defaultConfig {
         applicationId = "za.ontong.openride"
         minSdk = 33
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        buildConfigField("boolean", "HAS_QWEN", (!portable).toString())
+        versionCode = 3
+        versionName = "0.3.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -35,5 +40,7 @@ val unpackLlama = tasks.register<Sync>("unpackLlama") {
     include("jni/arm64-v8a/*.so")
     into(layout.buildDirectory.dir("llama"))
 }
-android.sourceSets["main"].jniLibs.directories.add("build/llama/jni")
-tasks.named("preBuild") { dependsOn(unpackLlama) }
+if (!portable) {
+    android.sourceSets["main"].jniLibs.directories.add("build/llama/jni")
+    tasks.named("preBuild") { dependsOn(unpackLlama) }
+}
